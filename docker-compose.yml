@@ -1,0 +1,72 @@
+# Gym Automation System — production compose (single VPS)
+# Usage:
+#   1. cp .env.example .env        (edit values; .env is optional — the
+#                                   defaults below work for a first deploy)
+#   2. Edit Caddyfile: replace gym.yourdomain.in with your real domain
+#   3. docker compose up -d --build
+#   4. curl https://gym.yourdomain.in/health
+services:
+  app:
+    build: .
+    image: gym-automation-system:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: production
+      APP_PORT: "3000"
+      APP_HOST: "0.0.0.0"
+      DATABASE_URL: file:/data/gym.db
+      CLIENT_DIST: /app/client/dist
+      MIGRATIONS_DIR: /app/drizzle
+      BACKUP_DIR: /data/backups
+    ports:
+      - "127.0.0.1:3000:3000"   # only the reverse proxy talks to the app
+    volumes:
+      - gym-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Caddy terminates HTTPS automatically (Let's Encrypt) for your domain.
+  # The Caddyfile next to this file is mounted read-only — edit the domain
+  # in it before first start.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+  # Nightly SQLite backup with 30-day retention (see BACKUP.md).
+  backup:
+    image: alpine:3.20
+    restart: unless-stopped
+    volumes:
+      - gym-data:/data
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      apk add --no-cache sqlite >/dev/null &&
+      mkdir -p /data/backups &&
+      while true; do
+        if [ -f /data/gym.db ]; then
+          ts=$$(date +%Y%m%d-%H%M%S);
+          sqlite3 /data/gym.db ".backup /data/backups/gym-$$ts.db" &&
+          find /data/backups -name 'gym-*.db' -mtime +30 -delete;
+        fi;
+        sleep 86400;
+      done
+
+volumes:
+  gym-data:
+  caddy-data:
+  caddy-config:

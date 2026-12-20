@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "baseUrl": "..",
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "paths": {
+      "@hatch/space-sdk": [
+        "standalone/shims/space-sdk.ts"
+      ],
+      "@hatch/space-sdk/client": [
+        "standalone/shims/space-sdk-client.tsx"
+      ],
+      "@hatch/space-sdk/fields": [
+        "standalone/shims/fields.ts"
+      ]
+    },
+    "types": [
+      "bun-types",
+      "react",
+      "react-dom"
+    ],
+    "noImplicitOverride": false
+  },
+  "extends": "../tsconfig.base.json",
+  "include": [
+    "../client/src/**/*",
+    "../server/src/**/*",
+    "../standalone/**/*",
+    "../tests/**/*"
+  ]
+}

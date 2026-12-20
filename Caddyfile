@@ -1,0 +1,17 @@
+# Gym Automation System — Caddy reverse proxy with automatic HTTPS.
+#
+# BEFORE FIRST DEPLOY: replace gym.yourdomain.in with your real domain and
+# point its DNS A record at this VPS. Caddy then obtains and renews a
+# Let's Encrypt certificate automatically (ports 80 + 443 must be open).
+# docker-compose.yml mounts this file into the caddy service.
+gym.yourdomain.in {
+	reverse_proxy app:3000
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
