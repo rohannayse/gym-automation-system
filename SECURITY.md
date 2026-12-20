@@ -27,6 +27,7 @@ sale to local gyms. Status column reflects this release.
 | 13 | Public state leaked member count + demo presence | Removed; public state is settings + gym codes only |
 | 14 | No audit trail, no backup/restore, no CSV export | Audit log (logins, payments, settings, backup/restore…), JSON backup/restore, CSV exports |
 | 15 | Settings form could show stale values after refetch | Form syncs from server when closed; notice auto-dismisses |
+| 16 | Deploy tab publicly exposed the full source ZIP, SECURITY.md and readiness report with no PIN (snapshot was bundled into the public client JS) | Package snapshot moved server-side (`server/src/deploymentPackage.ts`); served only by the owner-only `getDeploymentPackage` action (audited), never bundled into the client. Public and staff sessions are rejected by the server and see a locked panel; a regression test asserts the docs/source markers are absent from the public client bundle |
 
 ## Hardening already present (kept)
 

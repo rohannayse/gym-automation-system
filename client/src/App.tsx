@@ -137,11 +137,11 @@ function Badge({ tone, children }: { tone: "ok" | "warn" | "bad" | "dim"; childr
 }
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  render() {
+  override render() {
     if (this.state.failed) {
       return (
         <div className="py-16 text-center">
@@ -158,7 +158,9 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 export function App() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const [tab, setTab] = useState<Tab>(() =>
+    new URLSearchParams(window.location.search).get("join") === "1" ? "join" : "dashboard",
+  );
   const [gymCode, setGymCode] = useState(
     () => new URLSearchParams(window.location.search).get("gym")?.trim().toLowerCase() || "main",
   );
@@ -914,9 +916,9 @@ function SettingsForm({ data, pinToken, invalidate, setNotice }: Shared) {
             </div>
           </div>
           <div>
-            <label htmlFor="set-signup" className={labelCls}>Public sign-up link for the QR poster</label>
-            <input id="set-signup" aria-label="Public sign-up link" {...FIELDS.updateSettings.signupUrl} value={signupUrl} onChange={(e) => setSignupUrl(e.target.value)} placeholder="https://… (link members open after scanning)" className={inputCls} />
-            <p className="mt-1 text-sm text-[var(--dim)]">Paste the shared link of this system (or any sign-up form). The QR poster will point there. Without it, the QR opens a WhatsApp chat with the owner number.</p>
+            <label htmlFor="set-signup" className={labelCls}>Public sign-up link for the QR poster (optional override)</label>
+            <input id="set-signup" aria-label="Public sign-up link" {...FIELDS.updateSettings.signupUrl} value={signupUrl} onChange={(e) => setSignupUrl(e.target.value)} placeholder="Leave blank to use this site's join form" className={inputCls} />
+            <p className="mt-1 text-sm text-[var(--dim)]">Leave blank and the QR works out of the box: it opens this site's join form directly (or a WhatsApp chat with the owner number above, if one is set). Paste a custom https link only if members should land somewhere else.</p>
           </div>
           <div>
             <label htmlFor="set-welcome" className={labelCls}>WhatsApp welcome template</label>
@@ -1212,11 +1214,17 @@ function Join({ settings, today, gymCode, gyms, onGymCode, invalidate, setNotice
     onError: (e) => setError(e instanceof Error ? e.message : "Could not add the member."),
   });
 
+  // Default sign-up link: this site's own join form, so the QR poster works
+  // out of the box on Render/VPS with no settings. A custom sign-up link in
+  // Dashboard settings overrides it; an owner WhatsApp number (with no
+  // custom link) makes the QR open a WhatsApp chat instead.
+  const defaultSignupUrl = `${window.location.origin}/?gym=${encodeURIComponent(gymCode)}&join=1`;
   const qrValue = settings.signupUrl
     ? settings.signupUrl
     : settings.ownerPhone
       ? waLink(settings.ownerPhone, `Hi! I want to join ${settings.gymName}. Please share the membership details.`)
-      : `${settings.gymName} — scan at the front desk to join. Add a sign-up link or owner WhatsApp number in Dashboard settings to activate this QR.`;
+      : defaultSignupUrl;
+  const effectiveSignupLink = settings.signupUrl || (settings.ownerPhone ? "" : defaultSignupUrl);
 
   return (
     <section className="pt-6">
@@ -1380,10 +1388,10 @@ function Join({ settings, today, gymCode, gyms, onGymCode, invalidate, setNotice
           <h2 className="font-display text-3xl font-bold uppercase">Front-desk QR poster</h2>
           <p className="mt-1 text-[var(--dim)]">
             {settings.signupUrl
-              ? "This QR opens your public sign-up link. Print this screen or screenshot the poster and stick it at the desk and on the mirror."
+              ? "This QR opens your custom public sign-up link. Print this screen or screenshot the poster and stick it at the desk and on the mirror."
               : settings.ownerPhone
-                ? "This QR currently opens a WhatsApp chat with the owner number. Add a public sign-up link in Dashboard settings and the QR will open the join form directly."
-                : "Add your owner WhatsApp number or a public sign-up link in Dashboard settings to activate this QR for real members."}
+                ? "This QR currently opens a WhatsApp chat with the owner number. Remove the owner number or add a custom sign-up link in Dashboard settings if you would rather it open the join form directly."
+                : "This QR is active out of the box — it opens this site's join form directly, no setup needed. Print this screen or screenshot the poster and stick it at the desk and on the mirror. You can point it elsewhere anytime via Dashboard settings."}
           </p>
           <ol className="mt-3 list-decimal space-y-1 pl-5 font-medium">
             <li>New member scans the QR at the desk.</li>
@@ -1391,10 +1399,13 @@ function Join({ settings, today, gymCode, gyms, onGymCode, invalidate, setNotice
             <li>They get a WhatsApp welcome; you see them in the CRM instantly.</li>
             <li>Before expiry, 3 reminders go out with a 1-tap UPI renewal link.</li>
           </ol>
-          {settings.signupUrl && (
-            <button type="button" className={`${btnGhost} mt-4`} onClick={() => copyText(settings.signupUrl, setNotice, "Sign-up link")}>
-              <Copy size={16} /> Copy sign-up link
-            </button>
+          {effectiveSignupLink && (
+            <>
+              <p className="mt-3 break-all text-sm font-semibold text-[var(--dim)]">{effectiveSignupLink}</p>
+              <button type="button" className={`${btnGhost} mt-2`} onClick={() => copyText(effectiveSignupLink, setNotice, "Sign-up link")}>
+                <Copy size={16} /> Copy sign-up link
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1543,6 +1554,7 @@ function Pitch({ memberCount, hasDemo, isOwner, pinToken, invalidate, goTab, set
   const [fee, setFee] = useState(1500);
   const [savedPct, setSavedPct] = useState(10);
   const recovered = Math.round((membersCount * (savedPct / 100) * fee) / 100) * 100;
+  const paybackMonths = recovered > 0 ? Math.max(1, Math.ceil(15000 / recovered)) : null;
   const loadDemo = useMutation({
     mutationFn: () => api.loadDemo({ pinToken }),
     onSuccess: (res) => {
@@ -1632,7 +1644,7 @@ function Pitch({ memberCount, hasDemo, isOwner, pinToken, invalidate, goTab, set
           If reminders save just <strong>{savedPct}%</strong> of renewals, that is about{" "}
           <strong className="font-display text-4xl font-bold text-[var(--accent)]">{inr(recovered)}/month</strong>{" "}
           recovered — the ₹15,000 setup pays back in{" "}
-          <strong>{recovered > 0 ? Math.max(1, Math.ceil(15000 / recovered)) : "—"} month{recovered >= 15000 ? "" : "s"}</strong>.
+          <strong>{paybackMonths === null ? "—" : `${paybackMonths} month${paybackMonths === 1 ? "" : "s"}`}</strong>.
         </p>
         <p className="text-sm text-[var(--dim)]">Illustrative maths for the pitch — adjust the sliders to the gym in front of you.</p>
       </div>

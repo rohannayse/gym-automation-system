@@ -7,10 +7,14 @@ selling to local gyms. Path B is for when you want your own domain/server.
 
 - The app runs as a Muse web artifact: hosting, HTTPS, database and
   backups of the Space are managed for you. Nothing to install.
-- Share the Space link with the gym owner. Set that link as the
-  "Public sign-up link" in Dashboard → Gym settings so the QR poster opens
-  the join form directly. For an additional gym, create it in the
-  Production tab and use a sign-up link ending in "?gym=<gym-code>".
+- Share the Space link with the gym owner. On this Muse-hosted path, set
+  that shared link as the "Public sign-up link" in Dashboard → Gym
+  settings so the QR poster opens the join form directly. (On
+  self-hosted/Render deployments no setting is needed: with no custom
+  link or owner WhatsApp number, the QR defaults to the site's own
+  `/?gym=<gym-code>&join=1` join form.) For an additional gym, create it
+  in the Deploy tab (owner PIN) and use a sign-up link ending in
+  "?gym=<gym-code>".
 - Custom domain / HTTPS: not applicable on this path — the Muse share
   link is already HTTPS. Use Path B if a gym insists on its own domain.
 - Cost: ₹0 extra beyond your Muse plan. WhatsApp sending is one-tap wa.me.

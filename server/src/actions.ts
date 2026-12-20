@@ -1,6 +1,7 @@
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
 import { asc, desc, eq, and, ne, gte } from "drizzle-orm";
 import * as schema from "./schema";
+import { DEPLOY_FILES, SOURCE_FILES, SOURCE_GENERATED_AT } from "./deploymentPackage";
 
 /* ============================================================================
    Gym Automation System — production server actions
@@ -9,7 +10,10 @@ import * as schema from "./schema";
      scoped to the gym on the session, so one gym can never read or mutate
      another gym's members, payments or reminders.
    - Roles: "owner" (full access incl. settings, delete, demo, backup,
-     restore, audit log, creating gyms) and "staff" (front-desk: view CRM,
+     restore, audit log, creating gyms, and the deployment package —
+     source ZIP + SECURITY/readiness docs, served only by the owner-only
+     getDeploymentPackage action and never bundled into the client) and
+     "staff" (front-desk: view CRM,
      log payments, send/dismiss reminders). Public sign-up is unauthenticated
      but rate-limited, honeypot-checked and duplicate-checked.
    - PINs are stored as salted SHA-256 hashes; session tokens are stored
@@ -1181,6 +1185,35 @@ export const Actions = {
       );
       ctx.invalidateQueries();
       return { members: idMap.size, payments: paymentCount, reminders: reminderCount };
+    },
+  }),
+
+  getDeploymentPackage: defineAction({
+    description:
+      "Owner only: returns the deployment package (docs incl. SECURITY.md and the readiness report, plus the complete source snapshot for the ZIP download). Never served to public or staff sessions, and not bundled into the client.",
+    request: z.object({ pinToken: z.string().min(1) }),
+    response: z.object({
+      generatedAt: z.string(),
+      deployFiles: z.array(
+        z.object({ name: z.string(), description: z.string(), content: z.string() }),
+      ),
+      sourceFiles: z.array(z.object({ path: z.string(), content: z.string() })),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const session = await requireOwner(db, args.pinToken);
+      await audit(
+        db,
+        session.gymId,
+        "owner",
+        "deployment_package_accessed",
+        `${SOURCE_FILES.length} source files, snapshot ${SOURCE_GENERATED_AT}`,
+      );
+      return {
+        generatedAt: SOURCE_GENERATED_AT,
+        deployFiles: DEPLOY_FILES,
+        sourceFiles: SOURCE_FILES,
+      };
     },
   }),
 

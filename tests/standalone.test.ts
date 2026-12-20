@@ -5,7 +5,8 @@
  * Boots server/dist/standalone.js on a scratch SQLite database and drives
  * it over real HTTP: health, first-run PIN setup, authentication (wrong
  * PIN rejected, correct PIN issues a session), public member registration,
- * payment logging, staff role limits, and per-gym data isolation.
+ * payment logging, staff role limits, per-gym data isolation, and the
+ * owner-only deployment package (not present in the public client bundle).
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -72,7 +73,21 @@ describe("standalone server", () => {
     expect(((await health.json()) as { ok: boolean }).ok).toBe(true);
     const home = await fetch(`${BASE}/?gym=main`);
     expect(home.status).toBe(200);
-    expect(await home.text()).toContain("Gym Automation System");
+    const html = await home.text();
+    expect(html).toContain("Gym Automation System");
+    // The QR poster's default target (join form deep link) is served too.
+    const join = await fetch(`${BASE}/?gym=main&join=1`);
+    expect(join.status).toBe(200);
+
+    // The deployment package must not leak through the public client
+    // bundle: no SECURITY/readiness doc content, no source snapshot.
+    const asset = html.match(/assets\/[^"]+\.js/)?.[0];
+    expect(asset).toBeTruthy();
+    const js = await (await fetch(`${BASE}/${asset}`)).text();
+    expect(js).toContain("join=1"); // QR default link is built client-side
+    expect(js).not.toContain("Deployment Readiness Report");
+    expect(js).not.toContain("legacy PINs re-hashed on next sign-in");
+    expect(js).not.toContain("to activate this QR");
   });
 
   test("authentication: first-run PIN setup, wrong PIN rejected, correct PIN signs in", async () => {
@@ -226,6 +241,39 @@ describe("standalone server", () => {
     expect(staff.result?.role).toBe("staff");
     const staffExport = await action("exportBackup", { pinToken: staff.result?.token ?? "" });
     expect(staffExport.status).toBe(400);
+    const staffPackage = await action("getDeploymentPackage", {
+      pinToken: staff.result?.token ?? "",
+    });
+    expect(staffPackage.status).toBe(400);
+  });
+
+  test("deployment package is owner-only (source ZIP + SECURITY/readiness docs)", async () => {
+    const anonymous = await action("getDeploymentPackage", { pinToken: "not-a-real-token" });
+    expect(anonymous.status).toBe(400);
+
+    const pkg = await action<{
+      generatedAt: string;
+      deployFiles: { name: string; content: string }[];
+      sourceFiles: { path: string; content: string }[];
+    }>("getDeploymentPackage", { pinToken: ownerToken });
+    expect(pkg.status).toBe(200);
+    const docNames = (pkg.result?.deployFiles ?? []).map((f) => f.name);
+    expect(docNames).toContain("SECURITY.md");
+    expect(docNames).toContain("READINESS-REPORT.md");
+    const paths = (pkg.result?.sourceFiles ?? []).map((f) => f.path);
+    expect(paths).toContain("client/src/App.tsx");
+    expect(paths).toContain("server/src/actions.ts");
+    expect(paths).toContain("Dockerfile");
+    // The snapshot must not embed itself or the old public client bundles.
+    expect(paths).not.toContain("server/src/deploymentPackage.ts");
+    expect(paths).not.toContain("client/src/sourceBundle.ts");
+    expect(paths).not.toContain("client/src/deployFiles.ts");
+    const dockerfile = pkg.result?.sourceFiles.find((f) => f.path === "Dockerfile")?.content ?? "";
+    expect(dockerfile).toContain("oven/bun:1.4.4-alpine");
+    expect(dockerfile).not.toContain("APP_PORT=3000");
+    const appTsx = pkg.result?.sourceFiles.find((f) => f.path === "client/src/App.tsx")?.content ?? "";
+    expect(appTsx).toContain("window.location.origin");
+    expect(appTsx).not.toContain("to activate this QR");
   });
 
   test("batch deletes work standalone (demo load/clear + member delete)", async () => {

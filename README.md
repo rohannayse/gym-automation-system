@@ -10,7 +10,10 @@ dashboard, quick cash logging, WhatsApp welcome + renewal reminders with
 - **QR sign-up poster** — members join in 30 seconds with 5 fields
   (name, WhatsApp number, plan, start date, fee). Rate-limited,
   honeypot-checked, duplicate-checked; an expired member re-joining is
-  renewed instead of duplicated.
+  renewed instead of duplicated. The QR is active out of the box: with no
+  custom sign-up link or owner WhatsApp number configured, it points at
+  this site's own join form (`/?gym=<code>&join=1`); Dashboard settings
+  can override it with a custom link or an owner WhatsApp chat.
 - **Member CRM** — plan, expiry date, fee paid/pending for every member,
   with search and filters (pending / expiring / expired / paid).
 - **Pending-fees dashboard** — total to collect, expiring this week,
@@ -34,6 +37,10 @@ dashboard, quick cash logging, WhatsApp welcome + renewal reminders with
   restore it (see BACKUP.md).
 - **Pitch tab** — ₹15,000 offer, ROI calculator and a 2-minute demo script
   with clearly-labelled demo members (call/WhatsApp disabled for demo rows).
+- **Deploy tab (owner-only)** — complete source ZIP download and deployment
+  file viewer (including SECURITY.md and the readiness report) require an
+  owner session, enforced on the server; the package snapshot is not part
+  of the public client bundle, so public/staff visitors cannot fetch it.
 
 ## Tech stack
 
@@ -91,7 +98,7 @@ full annotated list. The important ones:
 | APP_PORT / APP_HOST | Listen port / bind address (default 3000 / 0.0.0.0) |
 | DATABASE_URL | SQLite file, e.g. file:/data/gym.db (Postgres URLs are rejected — SQLite single-VPS design) |
 | CLIENT_DIST / MIGRATIONS_DIR | Optional path overrides (defaults ./client/dist, ./drizzle) |
-| APP_BASE_URL | Public https URL (informational; QR link is set per gym in the app) |
+| APP_BASE_URL | Public https URL (informational; QR defaults to this site's join form, overridable per gym in the app) |
 | WHATSAPP_* | Future WhatsApp Business API placeholders — not wired up yet; wa.me one-tap sending works today |
 | BACKUP_DIR / BACKUP_RETENTION_DAYS | Backup location and retention (compose backup service) |
 
@@ -106,7 +113,7 @@ in the app itself under Dashboard → Gym settings, not in env vars.
 4. Join + QR tab: screenshot/print the QR poster for the desk and mirror.
 5. Add 2–3 real members, send the WhatsApp welcome, verify the UPI link
    opens your UPI app with the right amount and payee name.
-6. Production tab: download a backup and store it safely (BACKUP.md).
+6. Deploy tab (owner PIN): download a backup and store it safely (BACKUP.md).
 7. Remove demo members before handing over to the gym.
 
 ## Security summary
