@@ -24,7 +24,6 @@ RUN bun run build \
 FROM oven/bun:1.4.4-alpine AS runtime
 WORKDIR /app
 ENV APP_ENV=production \
-    APP_PORT=3000 \
     APP_HOST=0.0.0.0 \
     DATABASE_URL=file:/data/gym.db \
     CLIENT_DIST=/app/client/dist \
@@ -42,6 +41,8 @@ EXPOSE 3000
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/health || exit 1
+# Render/hosts inject PORT; the server reads APP_PORT ?? PORT ?? 3000,
+# so APP_PORT is intentionally not set here.
 # standalone.js serves the built client, applies drizzle/ migrations on
 # boot, and exposes the same action handlers over POST /actions.
 CMD ["bun", "run", "server/dist/standalone.js"]

@@ -1,0 +1,30 @@
+# Render Blueprint — Gym Automation System
+# Deploy: Render Dashboard -> New -> Blueprint -> select this repo.
+# NOTE: SQLite needs a persistent disk (paid instance). On the free plan
+# there is no disk, so member data would be lost on every restart/deploy.
+services:
+  - type: web
+    name: gym-automation-system
+    runtime: docker
+    repo: https://github.com/rohannayse/gym-automation-system
+    branch: main
+    plan: starter
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        value: file:/data/gym.db
+      - key: CLIENT_DIST
+        value: /app/client/dist
+      - key: MIGRATIONS_DIR
+        value: /app/drizzle
+      - key: BACKUP_DIR
+        value: /data/backups
+    disk:
+      name: gym-data
+      mountPath: /data
+      sizeGB: 1
