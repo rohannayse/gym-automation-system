@@ -8,12 +8,12 @@
 # migrations in drizzle/. `bun run build` produces
 # server/dist/standalone.js + client/dist/, which the runtime stage serves.
 
-FROM oven/bun:1.3-alpine AS deps
+FROM oven/bun:1.4.4-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
-FROM oven/bun:1.3-alpine AS build
+FROM oven/bun:1.4.4-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -21,7 +21,7 @@ RUN bun run build \
  && test -f server/dist/standalone.js \
  && test -f client/dist/index.html
 
-FROM oven/bun:1.3-alpine AS runtime
+FROM oven/bun:1.4.4-alpine AS runtime
 WORKDIR /app
 ENV APP_ENV=production \
     APP_PORT=3000 \
